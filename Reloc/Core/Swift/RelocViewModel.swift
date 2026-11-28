@@ -2610,14 +2610,19 @@ public final class RelocViewModel: ObservableObject {
 
     public func openLocationServicesSettings() {
         // The simulation-time jump must land directly on the Location Services
-        // toggle page, so the prefs URL is the one and only Settings destination
-        // (same URL as `systemLocationServicesPrefsURL` in RelocAppIntents).
-        // The former "App-Prefs:..." candidate was tried first and could open
-        // Settings without honouring the LOCATION path, stranding the user on
-        // the wrong page mid-simulation. The app's own Settings page remains
-        // only as a last-resort fallback if the prefs URL cannot be opened.
+        // toggle page: prefs:root=Privacy&path=LOCATION. Modern iOS classifies
+        // that URL as sensitive, so UIApplication's public open refuses it
+        // (LaunchServices -10814) and the caller silently ends up on the app's
+        // own Settings page instead. Try the sensitive-URL channel first
+        // (RLSettingsLauncher, which the system itself uses for such links);
+        // the public opens below remain as fallbacks, in the author's order,
+        // with the app's own Settings page last.
+        if RLSettingsLauncher.openLocationServicesSettings() {
+            return
+        }
         let candidates = [
             "prefs:root=Privacy&path=LOCATION",
+            "App-Prefs:root=Privacy&path=LOCATION",
             UIApplication.openSettingsURLString,
         ]
         openFirstSupportedURL(candidates)
